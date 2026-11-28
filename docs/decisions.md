@@ -2,6 +2,23 @@
 
 Newest first. Each entry: the decision, why, and what was rejected.
 
+## 2026-11-28: The script reads the game text ahead of screen filters, and the silver alert reads silver found
+
+**Decision.** analytics.lic registers its game-text hooks at priority 1000, ahead of any script
+that changes or hides lines for the screen. A note withdrawal counts when the note's value is
+read. `SILVER DROP` compares silver found per hunt hour, and remembers in the database that it
+alerted today.
+
+**Why.** In the analytics12 audit, briefcombat 2.0.0 (at priority 50) hid every "You search the
+..." line from analytics (at the default, 0), and a day and a half of one character's kills went
+uncounted. A reader that hands every line on unchanged can safely go first, whatever other scripts
+choose. Bank change mixes earning with spending: two 7.5M withdrawals and a 10M note set the
+silver alert off with hundreds of thousands to millions lost per hour.
+
+**Rejected.** Reading the amount from the `withdraw` command: Lich's upstream hook sees only what
+the player types, not a script's commands (eherbs withdraws notes itself). Relying on briefcombat
+alone running lower: any other screen filter would do the same.
+
 ## 2026-11-20: A long-rest alert in the script, and writes that wait for the lock
 
 **Decision.** The script alerts once per rest that lasts `alerts.long_rest_minutes` (default

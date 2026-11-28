@@ -58,6 +58,14 @@
     <!-- Newest first. One section per release, id="v<version>" (script releases) or
          id="d<yyyy-mm-dd>" (a dashboard-only change). Mark each item Script or Dashboard.
          Write for players: what changed, and what to do about it, if anything. -->
+<section id="d2026-11-28-audit" class="card">
+  <h2>November 28, 2026 &middot; script, from the fifth audit</h2>
+  <ul>
+    <li><span class="chip">Script</span> Kills are counted whatever other scripts hide from your screen. A test version of <b>briefcombat 2.0</b> hid your own "You search the ..." lines before analytics could read them, so kills, their silver and boxes went uncounted: a tester lost a day and a half of kills.</li>
+    <li><span class="chip">Script</span> A <b>withdrawal paid as a note</b> (a promissory note or chit, for an amount too large for coins) now lowers your bank total when it happens. Before, it showed only at the next <code>BANK ACCOUNT</code>, often the next day, while depositing that note elsewhere counted as earned. One tester's 10 million moved between towns showed as 10 million earned one day and lost the next. The amount is known when the note is read, as <b>ledger</b> does at once.</li>
+    <li><span class="chip">Script</span> The <b>silver drop</b> alert compares the silver you found, not your bank's change, so shopping and moving silver no longer set it off. It also no longer alerts twice in one day after a restart.</li>
+  </ul>
+</section>
 <section id="d2026-11-20-audit" class="card">
   <h2>November 20, 2026 &middot; script, from the fourth audit</h2>
   <ul>
