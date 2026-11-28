@@ -495,3 +495,18 @@ schema change:
   step running. A rest is timed from its start, which a flap back into it and the midnight split
   both keep. On the audited database, normal rests were at most 10 minutes; stuck ones ran 2.4 to
   12.6 hours.
+
+Fixed since, from the analytics12 audit (elanthia-online/scripts@2ed7206a to @5d055b5e), with no
+schema change:
+- The three game-text hooks (silver and kills, progress, bounties) run at Lich hook priority 1000
+  (Lich runs higher first; Lich 5.22 and later take a priority). They only read. briefcombat 2.0.0 as
+  first written ran at 50 and returned nil for your own "You search the ..." line, so no kill was
+  counted while it ran: on the audited database, a day and a half for one character and nine hours
+  for the other. briefcombat's PR (elanthia-online/scripts#2643) now runs it at -100 as well.
+- A withdrawal paid as a note ("...we will have to give you a Vornavis promissory note for that
+  amount." ... "That is a 0 silver surcharge.") moves the total by the note's value when the note is
+  read within 5 seconds (ledger reads it at once), plus the surcharge. Mist Harbor's teller states
+  the balance left, which shows the note against its last line as `unstated`. Otherwise the
+  teller's next line does the same, or the next listing sets the total.
+- `SILVER DROP` compares silver found per hunt hour (kills, floor, box, sale, bounty), not the bank
+  total's change, and the day it alerted is kept in `metadata` (`silver_alert_<game>:<name>`).
