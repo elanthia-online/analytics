@@ -84,6 +84,27 @@ try {
   await page.waitForSelector('#overview:not([hidden]) .card[data-who]');
   check(await page.getAttribute('#navOverview', 'aria-current') === 'page' && (await page.evaluate(() => location.hash)) === '',
     'sidebar: Overview goes back to everyone');
+  // The overview's range tabs: its own (the week picked on a character leaves it on today)
+  check(await page.getAttribute('#ovTabs button[data-r="daily"]', 'aria-pressed') === 'true' &&
+    (await page.textContent('#overview .hero .eyebrow')) === 'Silver today', 'overview range: starts on today, whatever a character page was on');
+  // The Side by side table's rows (the charts have data tables of their own)
+  const sideRows = () => page.evaluate(() => [...document.querySelectorAll('#overview .card')]
+    .find((c) => c.querySelector('h2')?.textContent === 'Side by side')?.querySelectorAll('tbody tr').length ?? -1);
+  const todayRows = await sideRows();
+  await page.click('#ovTabs button[data-r="weekly"]');
+  await page.waitForFunction(() => document.querySelector('#overview .hero .eyebrow')?.textContent === 'Silver this week');
+  const week = await page.evaluate(() => ({
+    pressed: document.querySelector('#ovTabs button[data-r="weekly"]').getAttribute('aria-pressed'),
+    note: [...document.querySelectorAll('#overview .sec-head, #overview .card-head, #overview h2')].some((h) => /Side by side/.test(h.textContent) && /this week/.test(h.parentElement.textContent)),
+    sub: document.querySelector('#overview .hero-sub').textContent,
+    cards: document.querySelectorAll('#overview .card[data-who]').length,
+  }));
+  week.rows = await sideRows();
+  check(week.pressed === 'true' && week.note && todayRows > 0 && week.rows >= todayRows && /per hour the script ran/.test(week.sub) && week.cards > 0,
+    `overview range: This Week totals the figures and table for the week, the cards stay today's (${todayRows} rows today, ${week.rows} this week, ${week.cards} cards)`);
+  await page.click('#ovTabs button[data-r="daily"]');
+  await page.waitForFunction(() => document.querySelector('#overview .hero .eyebrow')?.textContent === 'Silver today');
+  check(true, 'overview range: Today goes back to today');
   const download2 = page.waitForEvent('download', { timeout: 20_000 });
   await page.click('#export');
   const saved2 = (await download2).suggestedFilename();

@@ -2,6 +2,26 @@
 
 Newest first. Each entry: the decision, why, and what was rejected.
 
+## 2026-11-28: The overview has range tabs
+
+**Decision.** The overview has the five range tabs of Compare and the character pages. Today
+is the overview as before (`buildOverview`, calendar day, rate per hour since midnight). Any
+other tab totals each character's Summary figures for that range (`buildRangeTotals`, the
+same `statsFor` as a Summary's `range_stats`), over every character not hidden that played in
+it, with the rate per hour the script ran. The hero, its share bar, the KPIs and Side by side
+follow the tab; the cards, Activity today, Experience by day and the alerts don't. The
+overview keeps its own tab, starting on Today.
+
+**Why.** A player asked for the overview to switch ranges like the other pages. The range
+figures already existed per character, so the overview adds them up rather than counting
+anything new, and a week's total on the overview equals the sum of the characters' This Week
+Summaries. Its own tab, because the character pages and Compare share one, and a week chosen
+on a character page shouldn't take the overview off today unasked.
+
+**Rejected.** Ranging the cards and alerts (they compare today with a typical day by this
+time of day, which has no week equivalent), and a per hour since the range began for the
+longer tabs (All Time would divide by months, mostly logged out).
+
 ## 2026-11-28: The script reads the game text ahead of screen filters, and the silver alert reads silver found
 
 **Decision.** analytics.lic registers its game-text hooks at priority 1000, ahead of any script

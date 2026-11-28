@@ -33,6 +33,41 @@ function rangeFigures(conn, id, range, now, ranges) {
   const [label, from] = rangeFromArg(range, now, ranges);
   const who = parseWho(id);
   const hours = Math.max((now - from) / 3600, 0.01);
+  const stepSecs = new Map(conn.all(
+    'SELECT step, SUM(seconds) AS s FROM rest_steps WHERE game = ? AND character = ? ' +
+      'AND rest_start >= ? AND rest_start <= ? GROUP BY 1',
+    ...who, from, now,
+  ).map((row) => [String(row.step ?? ''), toF(row.s)]));
+  const covered = toI(conn.one(
+    'SELECT COUNT(DISTINCT cycle_id) AS n FROM rest_steps WHERE game = ? AND character = ? ' +
+      'AND rest_start >= ? AND rest_start <= ?',
+    ...who, from, now,
+  ).n);
+  const [trends, trendMeta] = trendsFor(conn, who, range, now, from, rangeRules(ranges));
+  const steps = {};
+  if (covered) for (const [step, secs] of stepSecs) steps[step] = rround(secs / covered, 1);
+  const { hunt_s: _h, ran_s: _r, ...rangeStats } = statsFor(conn, who, from, now);
+  return {
+    label, hours: rround(hours, 2),
+    range_stats: rangeStats,
+    steps, steps_covered: covered,
+    trends, trend: trendMeta,
+    grounds: huntingGrounds(conn, who, now), recent_bounties: recentBounties(conn, who),
+    offers: offersFor(conn, who, from, now),
+    login: loginFigures(conn, who, now),
+  };
+}
+
+// Each character's figures for a range, as its summary page counts them, for
+// the overview's range tabs: { label, from, characters: { id: figures } },
+// figures also carrying hunt_s and ran_s, the hours hunted and run
+export function buildRangeTotals(conn, ids, range, { now, ranges }) {
+  const [label, from] = rangeFromArg(range, now, ranges) || rangeFromArg('daily', now, ranges);
+  return { label, from, characters: Object.fromEntries(ids.map((id) => [id, statsFor(conn, parseWho(id), from, now)])) };
+}
+
+// Silver (the bank total's change), exp, bounties, kills, deaths and time for one character from +from+ to +now+
+function statsFor(conn, who, from, now) {
   const huntOk = "cycle_type = 'hunt' AND end_time IS NOT NULL AND duration_seconds >= 10";
   const restOk = "cycle_type = 'rest' AND end_time IS NOT NULL AND duration_seconds > 0";
   const k = conn.one(
@@ -68,18 +103,6 @@ function rangeFigures(conn, id, range, now, ranges) {
       'WHERE game = ? AND character = ? AND received_time >= ? AND received_time <= ?',
     ...who, from, now,
   );
-  const stepSecs = new Map(conn.all(
-    'SELECT step, SUM(seconds) AS s FROM rest_steps WHERE game = ? AND character = ? ' +
-      'AND rest_start >= ? AND rest_start <= ? GROUP BY 1',
-    ...who, from, now,
-  ).map((row) => [String(row.step ?? ''), toF(row.s)]));
-  const covered = toI(conn.one(
-    'SELECT COUNT(DISTINCT cycle_id) AS n FROM rest_steps WHERE game = ? AND character = ? ' +
-      'AND rest_start >= ? AND rest_start <= ?',
-    ...who, from, now,
-  ).n);
-  const [trends, trendMeta] = trendsFor(conn, who, range, now, from, rangeRules(ranges));
-
   const hs = toI(k.hunt_s);
   const hn = toI(k.hunt_n);
   const rs = toI(k.rest_s);
@@ -89,26 +112,17 @@ function rangeFigures(conn, id, range, now, ranges) {
   // per hour the script ran; under ten minutes of that is too little to divide by
   const perRan = (total) => (ranH >= 600 / 3600 ? rround(total / ranH) : null);
   const gain = k.exp_a != null && k.exp_b != null && toI(k.exp_b) > toI(k.exp_a) ? toI(k.exp_b) - toI(k.exp_a) : 0;
-  const steps = {};
-  if (covered) for (const [step, secs] of stepSecs) steps[step] = rround(secs / covered, 1);
   return {
-    label, hours: rround(hours, 2),
-    range_stats: {
-      silver, silver_hr: perRan(silver),
-      silver_hunt_hr: huntH > 0 ? rround(silver / huntH) : null,
-      exp: gain, exp_hr: perRan(gain), exp_hunt_hr: huntH > 0 ? rround(gain / huntH) : null,
-      bounties: toI(done.n), bounties_hunt_hr: huntH > 0 ? rround(toI(done.n) / huntH, 2) : null,
-      bounty_silver: toI(done.s), bounty_exp: toI(done.e),
-      abandoned: toI(dropped.a), expired: toI(dropped.x),
-      kills, deaths: toI(k.deaths),
-      hunt_avg: hn === 0 ? null : rround(hs / hn), rest_avg: rn === 0 ? null : rround(rs / rn),
-      hunts: hn, rests: rn, uptime_pct: percent(hs, hs + rs),
-    },
-    steps, steps_covered: covered,
-    trends, trend: trendMeta,
-    grounds: huntingGrounds(conn, who, now), recent_bounties: recentBounties(conn, who),
-    offers: offersFor(conn, who, from, now),
-    login: loginFigures(conn, who, now),
+    silver, silver_hr: perRan(silver),
+    silver_hunt_hr: huntH > 0 ? rround(silver / huntH) : null,
+    exp: gain, exp_hr: perRan(gain), exp_hunt_hr: huntH > 0 ? rround(gain / huntH) : null,
+    bounties: toI(done.n), bounties_hunt_hr: huntH > 0 ? rround(toI(done.n) / huntH, 2) : null,
+    bounty_silver: toI(done.s), bounty_exp: toI(done.e),
+    abandoned: toI(dropped.a), expired: toI(dropped.x),
+    kills, deaths: toI(k.deaths),
+    hunt_avg: hn === 0 ? null : rround(hs / hn), rest_avg: rn === 0 ? null : rround(rs / rn),
+    hunts: hn, rests: rn, uptime_pct: percent(hs, hs + rs),
+    hunt_s: hs, ran_s: toI(k.ran_s),
   };
 }
 

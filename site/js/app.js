@@ -53,7 +53,9 @@ function summaryRange() { return RANGES[range] ? range : 'monthly'; }
 var targets = {};
 try { targets = JSON.parse(localStorage.getItem('gs4a-targets') || '{}') || {}; } catch (e) { targets = {}; }
 var targetDraft = {};
-var range = 'daily', ov = null, det = null, failed = 0, dash = null, feed = null, errorText = '', sourceOpen = false;
+// range: the character and Compare pages' tab; ovRange: the overview's own, so a
+// week chosen on a character doesn't take the overview off today
+var range = 'daily', ovRange = 'daily', ov = null, det = null, failed = 0, dash = null, feed = null, errorText = '', sourceOpen = false;
 var lastView = null;
 // While a remembered or linked source connects, the page shows a loading
 // state rather than flashing the first-visit page
@@ -181,8 +183,12 @@ function renderOverview() {
   var shownChars = ordered(ov.characters).filter(function (c) { return hidden.indexOf(c.id) < 0; });
   var daily = dash && dash.conn ? dash.daily(shownChars.map(function (c) { return c.id; })) : null;
   var dismissedHere = todaysDismissed().filter(function (k) { return ov.names.indexOf(k.slice(0, k.lastIndexOf('|'))) >= 0; }).length;
+  if (!DETAIL_RANGES[ovRange]) ovRange = 'daily';
+  // Another range than today's counts every character not hidden, played today or not
+  var names = ovRange !== 'daily' && dash && dash.conn ? dash.characterNames() : null;
+  var totals = names ? dash.rangeTotals(Object.keys(names).filter(function (id) { return hidden.indexOf(id) < 0; }), ovRange) : null;
   if (write($('overview'), overviewHtml(ov, shownChars, pinned, chartWidth(), { hidden: hidden.filter(function (id) { return ov.names.indexOf(id) >= 0; }), daily: daily,
-    dismissedCount: dismissedHere, display: display }))) tick();
+    dismissedCount: dismissedHere, display: display, range: ovRange, totals: totals, names: names }))) tick();
   if (!who && !sourceOpen) enter($('overview'), 'overview');
 }
 function renderNav() {
@@ -289,8 +295,13 @@ document.addEventListener('click', function (e) {
     return;
   }
   if (t.closest('[data-alerts-reset]')) { alertPrefs = {}; saveAlerts(); announce('Alerts back to the defaults'); return; }
-  var tab = t.closest('#tabs button[data-r], #cmpTabs button[data-r]');
-  if (tab) { range = tab.getAttribute('data-r'); if (page === 'compare') renderCompare(); else loadDetail(); return; }
+  var tab = t.closest('#tabs button[data-r], #cmpTabs button[data-r], #ovTabs button[data-r]');
+  if (tab) {
+    if (tab.closest('#ovTabs')) { ovRange = tab.getAttribute('data-r'); renderOverview(); return; }
+    range = tab.getAttribute('data-r');
+    if (page === 'compare') renderCompare(); else loadDetail();
+    return;
+  }
   var sort = t.closest('[data-sort]');
   if (sort) {
     var key = sort.getAttribute('data-sort'), colN = Number(sort.getAttribute('data-col')), was = sortState[key];

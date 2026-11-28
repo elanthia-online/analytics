@@ -68,17 +68,20 @@ function card(c, ov, on, display) {
 
 // Silver by character as one bar, each character on its categorical slot in
 // the database's order (so a pin never repaints anyone)
-function shareBar(ov, visible) {
-  var total = ov.characters.reduce(function (a, c) { return a + (visible(c.id) ? c.pace.silver.so_far || 0 : 0); }, 0);
+// rows: [{ id, name, silver }] in the order that gives each its colour slot
+// (today's characters first, as the overview lists them, so a colour follows
+// the character whatever the range); when: 'today', 'this week' ...
+function shareBar(rows, visible, when) {
+  var total = rows.reduce(function (a, r) { return a + (visible(r.id) ? r.silver || 0 : 0); }, 0);
   if (!total) return '';
-  var order = ov.characters.slice(), slot = {};
-  order.forEach(function (c, i) { slot[c.id] = CATEGORICAL[i] || '--gray'; });
-  var parts = order.filter(function (c) { return visible(c.id) && c.pace.silver.so_far > 0; });
-  return '<div class="share"><div class="share-bar" aria-hidden="true">' + parts.map(function (c) {
-    var pct = c.pace.silver.so_far * 100 / total;
-    return '<span style="flex:' + c.pace.silver.so_far + ' 1 0;background:' + css(slot[c.id]) + '" data-tip="' + esc(shown(c.name) + ' ' + DOT + ' ' + short(c.pace.silver.so_far) + ' (' + Math.round(pct) + '%)') + '"></span>';
-  }).join('') + '</div><div class="share-leg"><span class="sr">Share of silver today:</span>' + parts.map(function (c) {
-    return '<span><i style="background:' + css(slot[c.id]) + '"></i>' + esc(shown(c.name)) + ' <b>' + Math.round(c.pace.silver.so_far * 100 / total) + '%</b></span>';
+  var slot = {};
+  rows.forEach(function (r, i) { slot[r.id] = CATEGORICAL[i] || '--gray'; });
+  var parts = rows.filter(function (r) { return visible(r.id) && r.silver > 0; });
+  return '<div class="share"><div class="share-bar" aria-hidden="true">' + parts.map(function (r) {
+    var pct = r.silver * 100 / total;
+    return '<span style="flex:' + r.silver + ' 1 0;background:' + css(slot[r.id]) + '" data-tip="' + esc(shown(r.name) + ' ' + DOT + ' ' + short(r.silver) + ' (' + Math.round(pct) + '%)') + '"></span>';
+  }).join('') + '</div><div class="share-leg"><span class="sr">Share of silver ' + esc(when) + ':</span>' + parts.map(function (r) {
+    return '<span><i style="background:' + css(slot[r.id]) + '"></i>' + esc(shown(r.name)) + ' <b>' + Math.round(r.silver * 100 / total) + '%</b></span>';
   }).join('') + '</div></div>';
 }
 
@@ -203,7 +206,9 @@ function alertsHtml(ov, visible, dismissedCount) {
   }).join('') + '</div>';
 }
 
-// opts: { hidden: [ids], daily: buildDaily for the shown characters, dismissedCount, display }
+// opts: { hidden: [ids], daily: buildDaily for the shown characters, dismissedCount, display,
+// range: a range tab's key, totals: buildRangeTotals for it (any range but today's),
+// names: every character's name, by id }
 export function overviewHtml(ov, chars, pinned, width, opts) {
   opts = opts || {};
   var hidden = opts.hidden || [];
@@ -211,45 +216,76 @@ export function overviewHtml(ov, chars, pinned, width, opts) {
   if (!ov.characters.length) {
     return '<div class="card empty big">' + icon('pulse', 'empty-ic') + '<h3>No characters with data in the last day</h3><p class="muted">Run analytics.lic while you hunt and they will show up here.</p></div>';
   }
-  var sum = function (f) { return chars.reduce(function (a, c) { return a + (f(c) || 0); }, 0); };
-  var silver = sum(function (c) { return c.pace.silver.so_far; }), exp = sum(function (c) { return c.pace.exp.so_far; });
-  // To the minute, like the stretches still going: a refresh with nothing new
-  // leaves the figure (and so the overview) alone until the minute turns
-  var hours = Math.max((Math.floor(nowSrv() / 60) * 60 - ov.day_start) / 3600, 1 / 60);
+  var range = opts.totals && opts.range && opts.range !== 'daily' ? opts.range : 'daily';
+  var totals = range === 'daily' ? null : opts.totals;
+  var when = totals ? totals.label.toLowerCase() : 'today';
+  // One row per character: today's from the overview; for another range, every
+  // character with something in it, today's first and in the overview's order
+  var rows = chars.map(function (c) {
+    return { id: c.id, name: c.name, e: c, silver: c.pace.silver.so_far, exp: c.pace.exp.so_far, bounties: c.pace.bounties.so_far,
+      kills: c.today.kills, hunt_s: c.today.hunt_s, uptime: c.today.uptime_pct, deaths: c.today.deaths,
+      silver_hr: hourly(c, c.pace.silver.so_far), exp_hr: hourly(c, c.pace.exp.so_far) };
+  });
+  if (totals) {
+    var names = opts.names || {};
+    var ids = chars.map(function (c) { return c.id; }).concat(Object.keys(totals.characters).filter(function (id) {
+      return !chars.some(function (c) { return c.id === id; });
+    }).sort(function (a, b) { return String(names[a] || a).localeCompare(String(names[b] || b)); }));
+    rows = ids.map(function (id) {
+      var t = totals.characters[id], e = chars.find(function (c) { return c.id === id; }) || { id: id, name: names[id] || id, state: { type: 'offline' } };
+      if (!t) return null;
+      var played = t.ran_s > 0 || t.silver || t.exp || t.bounties || t.kills || t.deaths;
+      if (!played && !chars.some(function (c) { return c.id === id; })) return null;
+      return { id: id, name: e.name, e: e, silver: t.silver, exp: t.exp, bounties: t.bounties, kills: t.kills, hunt_s: t.hunt_s,
+        uptime: t.uptime_pct, deaths: t.deaths, ran_s: t.ran_s,
+        silver_hr: t.silver_hr == null ? '--' : short(t.silver_hr), exp_hr: t.exp_hr == null ? '--' : short(t.exp_hr) };
+    }).filter(Boolean);
+  }
+  var sum = function (f) { return rows.reduce(function (a, r) { return a + (f(r) || 0); }, 0); };
+  var silver = sum(function (r) { return r.silver; }), exp = sum(function (r) { return r.exp; });
+  // Today: to the minute since midnight, like the stretches still going (a
+  // refresh with nothing new leaves the overview alone until the minute turns).
+  // Another range: the hours the script ran in it, as each Summary counts them.
+  var ranHours = sum(function (r) { return r.ran_s; }) / 3600;
+  var hours = totals ? ranHours : Math.max((Math.floor(nowSrv() / 60) * 60 - ov.day_start) / 3600, 1 / 60);
+  var rate = function (v) { return totals && ranHours < 600 / 3600 ? '--' : short(v / hours); };
   var hunting = chars.filter(function (c) { return c.state.type === 'hunt'; }).length;
   var online = chars.filter(function (c) { return c.state.type !== 'offline'; }).length;
   var flagged = chars.filter(function (c) { return c.light.level === 'red'; }).length;
-  var deaths = sum(function (c) { return c.today.deaths; });
+  var deaths = sum(function (r) { return r.deaths; });
   var today = new Date(ov.day_start * 1000).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 
   var top = '<div class="page-head"><div><div class="eyebrow">' + esc(today) + '</div><h1 tabindex="-1">' + greeting(nowSrv()) + '</h1>' +
     '<div class="chips"><span class="chip">' + icon('layers') + plural(chars.length, 'character') + '</span>' +
     '<span class="chip"><i style="background:var(--good)"></i>' + online + ' online</span>' +
     '<span class="chip"><i style="background:' + css(STATE_COL.hunt) + '"></i>' + hunting + ' hunting</span>' +
-    (flagged ? '<span class="chip warn">' + status('red') + plural(flagged, 'problem') + '</span>' : '') + '</div></div></div>';
+    (flagged ? '<span class="chip warn">' + status('red') + plural(flagged, 'problem') + '</span>' : '') + '</div></div>' +
+    '<div class="tabs" id="ovTabs" role="group" aria-label="Range">' + rangeTabs(rangeNames, range) + '</div></div>';
 
   var hero = '<div class="kpi-row"><div class="card hero">' +
-      '<div class="hero-top"><span class="kpi-ic big">' + icon('coins') + '</span><div><div class="eyebrow">Silver today</div><div class="small muted">all characters</div></div></div>' +
+      '<div class="hero-top"><span class="kpi-ic big">' + icon('coins') + '</span><div><div class="eyebrow">Silver ' + esc(when) + '</div><div class="small muted">all characters</div></div></div>' +
       '<div class="hero-fig">' + short(silver) + '</div>' +
-      '<div class="hero-sub"><b>' + short(silver / hours) + '</b> per hour since midnight</div>' + shareBar(ov, visible) +
+      '<div class="hero-sub"><b>' + rate(silver) + '</b> ' + (totals ? 'per hour the script ran' : 'per hour since midnight') + '</div>' +
+      shareBar(ov.characters.map(function (c) {
+        var t = totals && totals.characters[c.id];
+        return { id: c.id, name: c.name, silver: totals ? (t ? t.silver : 0) : c.pace.silver.so_far };
+      }).concat(rows.filter(function (r) { return !ov.characters.some(function (c) { return c.id === r.id; }); })), visible, when) +
     '</div><div class="kpi-grid">' +
-      kpi('spark', 'Experience', short(exp), short(exp / hours) + ' / hr') +
-      kpi('scroll', 'Bounties', num(sum(function (c) { return c.pace.bounties.so_far; })), 'completed') +
-      kpi('target', 'Kills', num(sum(function (c) { return c.today.kills; })), 'creatures searched') +
-      kpi('clock', 'Hunting time', dur(sum(function (c) { return c.today.hunt_s; })), 'across ' + plural(chars.length, 'character')) +
-      kpi('skull', 'Deaths', num(deaths), deaths ? 'today' : 'none today') +
+      kpi('spark', 'Experience', short(exp), rate(exp) + ' / hr') +
+      kpi('scroll', 'Bounties', num(sum(function (r) { return r.bounties; })), 'completed') +
+      kpi('target', 'Kills', num(sum(function (r) { return r.kills; })), 'creatures searched') +
+      kpi('clock', 'Hunting time', dur(sum(function (r) { return r.hunt_s; })), 'across ' + plural(rows.length, 'character')) +
+      kpi('skull', 'Deaths', num(deaths), deaths ? esc(when) : 'none ' + esc(when)) +
     '</div></div>';
 
-  // Per hour the script ran today (hunting, resting or idle), as the reports
-  // count it; under ten minutes of that is too little to divide by
-  var perHour = hourly;
-  var rows = chars.map(function (c) {
-    var t = c.today;
-    return '<tr class="click" data-who="' + esc(c.id) + '"><td><a class="cell-ch" href="' + hrefFor(c.id) + '">' + avatar(c, 'xs') + '<b>' + esc(shown(c.name)) + '</b></a></td>' +
-      '<td>' + short(c.pace.silver.so_far) + '</td><td>' + perHour(c, c.pace.silver.so_far) + '</td>' +
-      '<td>' + short(c.pace.exp.so_far) + '</td><td>' + perHour(c, c.pace.exp.so_far) + '</td><td>' + num(c.pace.bounties.so_far) +
-      '</td><td>' + num(t.kills) + '</td><td>' + dur(t.hunt_s) + '</td><td>' + (t.uptime_pct == null ? '--' : t.uptime_pct + '%') +
-      '</td><td>' + t.deaths + '</td></tr>';
+  // Per hour the script ran (hunting, resting or idle), as the reports count
+  // it; under ten minutes of that is too little to divide by
+  var tableRows = rows.map(function (r) {
+    return '<tr class="click" data-who="' + esc(r.id) + '"><td><a class="cell-ch" href="' + hrefFor(r.id) + '">' + avatar(r.e, 'xs') + '<b>' + esc(shown(r.name)) + '</b></a></td>' +
+      '<td>' + short(r.silver) + '</td><td>' + r.silver_hr + '</td>' +
+      '<td>' + short(r.exp) + '</td><td>' + r.exp_hr + '</td><td>' + num(r.bounties) +
+      '</td><td>' + num(r.kills) + '</td><td>' + dur(r.hunt_s) + '</td><td>' + (r.uptime == null ? '--' : r.uptime + '%') +
+      '</td><td>' + num(r.deaths) + '</td></tr>';
   }).join('');
 
   return top + hero +
@@ -263,8 +299,8 @@ export function overviewHtml(ov, chars, pinned, width, opts) {
       barChart('ov-daily', opts.daily.labels, [{ name: 'Experience', color: '--k1', values: opts.daily.labels.map(function (_, i) {
         return chars.reduce(function (a, c) { var s = opts.daily.series[c.id]; return a + (s ? s.exp[i] : 0); }, 0); }) }], short, width, 'Experience by day, all shown characters') + '</section>' : '') +
     '<section>' +
-      '<div class="card">' + head('Side by side', 'today') + scroll('Side by side, today') + '<table><thead><tr><th>Character</th><th>Silver</th><th title="Silver per hour the script ran today">Silver / hr</th><th>Exp</th>' +
-      '<th title="Experience per hour the script ran today">Exp / hr</th><th>Bounties</th><th>Kills</th><th>Hunting</th><th>Uptime</th><th>Deaths</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>' +
+      '<div class="card">' + head('Side by side', esc(when)) + scroll('Side by side, ' + when) + '<table><thead><tr><th>Character</th><th>Silver</th><th title="Silver per hour the script ran ' + esc(when) + '">Silver / hr</th><th>Exp</th>' +
+      '<th title="Experience per hour the script ran ' + esc(when) + '">Exp / hr</th><th>Bounties</th><th>Kills</th><th>Hunting</th><th>Uptime</th><th>Deaths</th></tr></thead><tbody>' + tableRows + '</tbody></table></div></div>' +
     '</section>' +
     '<section class="card" id="alertsCard">' + head('Alerts', ov.alerts.filter(function (a) { return visible(a.id); }).length ? plural(ov.alerts.filter(function (a) { return visible(a.id); }).length, 'item') : '',
       alertSettingsLink('no-export')) + alertsHtml(ov, visible, opts.dismissedCount || 0) + '</section>';

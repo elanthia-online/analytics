@@ -61,6 +61,10 @@ const VIEWS = [
     await page.waitForSelector('#histBody tr');
     await page.fill('#histQ', 'crags');
   }],
+  ['overview, this month', live, '.card[data-who]', async (page) => {
+    await page.click('#ovTabs button[data-r="monthly"]');
+    await page.waitForFunction(() => document.querySelector('#overview .hero .eyebrow')?.textContent === 'Silver this month');
+  }],
   ['overview with a character hidden', live, '.card[data-who]', async (page) => {
     await page.click('.card[data-who="GS3:Bebop"] [data-hide]');
     await page.click('.nav-hidden summary');
@@ -87,6 +91,10 @@ const VIEWS = [
 ];
 const PHONE_VIEWS = [
   ['phone overview', live, '.card[data-who]'],
+  ['phone overview, all time', live, '.card[data-who]', async (page) => {
+    await page.$eval('#ovTabs button[data-r="total"]', (b) => b.click()); // the tabs scroll sideways on a phone
+    await page.waitForFunction(() => document.querySelector('#overview .hero .eyebrow')?.textContent === 'Silver all time');
+  }],
   ['phone menu open', live, '.card[data-who]', async (page) => { await page.click('#menuBtn'); await page.waitForTimeout(400); }],
   ['phone character', `${live}#GS4%3ASplinter`, '#tabs'],
   ['phone income', `${live}#GS4%3ASplinter/income`, '#detail .brows'],
