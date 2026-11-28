@@ -11,7 +11,7 @@
 import { Conn } from './db.js';
 import { readLive, applyWal } from './wal.js';
 import { shiftTimes, sameTimeToday } from './shift.js';
-import { buildOverview, buildCharacter, KNOWN_SCHEMAS, buildIncome, buildHunting, buildBounties, buildHistory, buildDaily, buildProgress, buildReconciliation, buildCompare } from './aggregate/index.js';
+import { buildOverview, buildCharacter, KNOWN_SCHEMAS, buildIncome, buildHunting, buildBounties, buildHistory, buildDaily, buildProgress, buildReconciliation, buildCompare, buildRangeTotals } from './aggregate/index.js';
 import { labels } from './aggregate/report.js';
 
 export const DB_NAME = 'analytics.db';
@@ -382,6 +382,11 @@ export class Dashboard {
   // The Compare page, for these characters
   compare(ids, range) {
     return this.memo(`compare|${ids.join(',')}|${range}|${this.rangeKey || ''}`, (now) => buildCompare(this.conn, ids, range, { now, ranges: this.ranges }), range);
+  }
+
+  // The overview's figures for a range other than today, per character
+  rangeTotals(ids, range) {
+    return this.memo(`totals|${ids.join(',')}|${range}|${this.rangeKey || ''}`, (now) => buildRangeTotals(this.conn, ids, range, { now, ranges: this.ranges }), range);
   }
 
   // Experience by day for the last four weeks, per character

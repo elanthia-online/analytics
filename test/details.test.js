@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import initSqlJs from 'sql.js';
 import { Conn } from '../site/js/db.js';
-import { buildIncome, buildHunting, buildBounties, buildHistory, buildDaily, buildProgress, buildOverview, buildCharacter } from '../site/js/aggregate/index.js';
+import { buildIncome, buildHunting, buildBounties, buildHistory, buildDaily, buildProgress, buildOverview, buildCharacter, buildRangeTotals } from '../site/js/aggregate/index.js';
 import { CAP_EXP, EXP_FOR_LEVEL, levelOf, buildReconciliation, buildCompare, buildCombat, buildPool, targetEta, DETAIL_RANGES } from '../site/js/aggregate/details.js';
 import { rangeFromArg, offerLabel, windows, rangeLabels, rangeRules } from '../site/js/aggregate/report.js';
 import { windowDay, clockSeconds, dayOf, addDays, dayStr, midnight, dateOf, hourOf } from '../site/js/aggregate/time.js';
@@ -631,5 +631,34 @@ test('locksmith pool: the latest count, and the window\'s change, peak and boxes
     assert.equal(buildPool(c9.conn, 'GS3:Rocksteady', 'daily', { now: c9.now }).recorded, false, 'a database without the table');
   } finally {
     c9.close();
+  }
+});
+
+test("overview range totals: each character's Summary figures, plus the hours hunted and run", () => {
+  const ov = buildOverview(conn, { now });
+  const ids = ['GS3:Splinter', 'GS3:April', 'GS3:Bebop'];
+  for (const range of ['daily', 'weekly', 'monthly', 'ytd', 'total']) {
+    const totals = buildRangeTotals(conn, ids, range, { now });
+    const from = rangeFromArg(range, now)[1];
+    assert.equal(totals.from, from, `${range}: from`);
+    for (const id of ids) {
+      const t = totals.characters[id];
+      const { hunt_s: huntS, ran_s: ranS, ...summary } = t;
+      // The Summary has today, the week and the month; the year and all time are checked by query
+      if (['daily', 'weekly', 'monthly'].includes(range)) {
+        assert.deepEqual(summary, buildCharacter(conn, ov, id, range, { now }).range_stats, `${range} ${id}: as its Summary counts`);
+      }
+      const who = id.split(':');
+      const banked = one("SELECT SUM(delta_silver) AS s FROM bank_snapshots WHERE game = ? AND character = ? AND bank_name = '__total__' " +
+        'AND delta_silver IS NOT NULL AND timestamp >= ? AND timestamp <= ?', ...who, from, now).s ?? 0;
+      const killed = one('SELECT SUM(kill_count) AS s FROM kill_stats WHERE game = ? AND character = ? AND date >= ? AND date <= ?',
+        ...who, windowDay(from), dateOf(now)).s ?? 0;
+      assert.equal(summary.silver, banked, `${range} ${id}: silver, the bank total's change`);
+      assert.equal(summary.kills, killed, `${range} ${id}: kills`);
+      const hunted = one("SELECT SUM(duration_seconds) AS s FROM cycles WHERE game = ? AND character = ? AND cycle_type = 'hunt' " +
+        'AND end_time IS NOT NULL AND duration_seconds >= 10 AND start_time >= ? AND start_time <= ?', ...who, from, now).s ?? 0;
+      assert.equal(huntS, hunted, `${range} ${id}: hunt_s`);
+      assert.ok(ranS >= huntS, `${range} ${id}: ran at least as long as it hunted`);
+    }
   }
 });
