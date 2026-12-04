@@ -58,6 +58,14 @@
     <!-- Newest first. One section per release, id="v<version>" (script releases) or
          id="d<yyyy-mm-dd>" (a dashboard-only change). Mark each item Script or Dashboard.
          Write for players: what changed, and what to do about it, if anything. -->
+<section id="d2026-12-04-audit" class="card">
+  <h2>December 4, 2026 &middot; script, from the sixth audit</h2>
+  <ul>
+    <li><span class="chip">Script</span> <b>Corpse silver</b> is no longer counted twice. When a creature dissolves in a way the script didn't recognize (a hive thrall's "grisly smudge", "Rot consumes ..."), its coins land on the floor, and picking them up with a fossil charm or GET COINS also counted them as floor silver. One tester's income was 925,000 too high over three days. Older days keep the extra silver.</li>
+    <li><span class="chip">Script</span> A <b>rest starts when bigshot actually rests</b>, not as soon as it decides it should: it can keep fighting first (for a stunned group member). Rest time now goes to the step really running, so healing and spells show up instead of everything going to <b>bounty</b> while ebounty runs the rest. Breakdowns from before this change aren't comparable.</li>
+    <li><span class="chip">Script</span> Hunts get their <b>fame</b> at the end from the EXPERIENCE your rest script types, deaths are timed from the death, depositing a <b>chit</b> counts like a note, and the <b>locksmith pool</b> count includes boxes ready to return.</li>
+  </ul>
+</section>
 <section id="d2026-11-28-overview" class="card">
   <h2>November 28, 2026 &middot; dashboard</h2>
   <ul>
