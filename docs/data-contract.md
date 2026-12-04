@@ -59,7 +59,7 @@ empty section, never an error.
 
 | Table | Columns used | For |
 |---|---|---|
-| `silver_events` | `source_category` (`sale`/`box`/`bounty`/`expense`, and from schema 10 `floor` for coins picked up), `vendor_type`, `amount`, `timestamp`. From schema 9 a sale's `vendor_type` is the shop's room tag (`gemshop`, `furrier`, `pawnshop`, ...) when it happened during a shop visit, and an expense's is its kind (`warehouse` among them) | Income: where silver came from, what was spent |
+| `silver_events` | `source_category` (`sale`/`box`/`bounty`/`expense`, and from schema 10 `floor` for coins picked up; from elanthia-online/scripts@6bf9d3af not a corpse's coins, which are `kill_stats.total_silver`), `vendor_type`, `amount`, `timestamp`. From schema 9 a sale's `vendor_type` is the shop's room tag (`gemshop`, `furrier`, `pawnshop`, ...) when it happened during a shop visit, and an expense's is its kind (`warehouse` among them) | Income: where silver came from, what was spent |
 | `item_sales` | `item_name`, `total_price`, `vendor_type`, `timestamp` | Income: best sellers |
 | `vendor_visits` | `vendor` (the room tag), `start_time`, `duration_seconds`, `silver`, and from schema 8 `spent`, `town` | Income: shops and stops, by town |
 | `kill_stats` | `creature`, `kill_count`, `total_silver`, `boxes`, `profile`, `last_kill_at`, `date` | Hunting; Income's coins on creatures |
