@@ -257,7 +257,7 @@
             <tr><td><code>bigshot_status</code></td><td><code>true</code></td><td>Read bigshot's own resting status, so its rests are detected without a <code>rest_script</code>. Only read while bigshot runs (it goes stale otherwise). Set <code>false</code> if you hunt with something else.</td></tr>
             <tr><td><code>rest_script</code></td><td>none</td><td>Your own rest script (sell, loot, bank, return). While it runs, the cycle is a rest. Also what idle recovery starts.</td></tr>
             <tr><td><code>death_script</code></td><td>none</td><td>Your death-recovery script; while it runs, the cycle is "dead". Death is also read from the game, so this can stay unset.</td></tr>
-            <tr><td><code>rest_steps</code></td><td>go2 travel, eloot eloot, ebounty bounty, eherbs healing, ewaggle spells</td><td><code>script: label</code> pairs that time a rest: time goes to the first listed script that's running, and time with none running is "waiting". Add your own, e.g. <code>my_sell: selling</code>. These also mark a trip as a rest when another script stopped the hunt (ebounty turning in a bounty).</td></tr>
+            <tr><td><code>rest_steps</code></td><td>go2 travel, eloot eloot, ebounty bounty, eherbs healing, ewaggle spells</td><td><code>script: label</code> pairs that time a rest: time goes to the listed script started last of those running (ebounty runs the whole rest, so the eherbs, ewaggle or go2 it starts takes the time), and time with none running is "waiting". Add your own, e.g. <code>my_sell: selling</code>. These also mark a trip as a rest when another script stopped the hunt (ebounty turning in a bounty).</td></tr>
           </tbody>
         </table></div>
 
