@@ -11,9 +11,18 @@ export function parseWho(id) {
   return at < 0 ? [text, ''] : [text.slice(0, at), text.slice(at + 1)];
 }
 
+// Util.town: one name for a town the game calls two ways (the taskmaster says
+// "town of Vornavis" for Solhaven's creature, bandit and heirloom tasks)
+const TOWN_NAMES = new Map([['vornavis', 'Solhaven']]);
+export function townName(name) {
+  if (name == null) return name;
+  return TOWN_NAMES.get(String(name).trim().toLowerCase()) ?? name;
+}
+
 // Util.bounty_target
 export function bountyTarget(type, creature, area) {
   const name = String(creature ?? '');
+  area = townName(area);
   if (name === '') return String(area ?? '');
   if (!['gem', 'herb'].includes(String(type ?? '')) || String(area ?? '') === '') return name;
   return `${name} (${area})`;
@@ -22,7 +31,7 @@ export function bountyTarget(type, creature, area) {
 // Util.offer_label
 export function offerLabel(row) {
   const assignment = String(row.assignment ?? '');
-  if (assignment === 'escort') return `escort to ${row.area ?? ''}`.replace(/ to $/, '');
+  if (assignment === 'escort') return `escort to ${townName(row.area) ?? ''}`.replace(/ to $/, '');
 
   // Until the guard names the target, the taskmaster's words say more
   const type = String(row.bounty_type ?? '');
@@ -30,7 +39,7 @@ export function offerLabel(row) {
   if (type !== '' && target !== '') return `${type}: ${target}`;
 
   if (assignment.endsWith('_assignment')) {
-    return `${assignment.slice(0, -'_assignment'.length)} task from ${row.town ?? ''}`.replace(/ from $/, '');
+    return `${assignment.slice(0, -'_assignment'.length)} task from ${townName(row.town) ?? ''}`.replace(/ from $/, '');
   }
   const text = String(row.description ?? '').slice(0, 60);
   return text === '' ? 'unknown' : text;

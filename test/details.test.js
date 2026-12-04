@@ -8,7 +8,7 @@ import initSqlJs from 'sql.js';
 import { Conn } from '../site/js/db.js';
 import { buildIncome, buildHunting, buildBounties, buildHistory, buildDaily, buildProgress, buildOverview, buildCharacter, buildRangeTotals } from '../site/js/aggregate/index.js';
 import { CAP_EXP, EXP_FOR_LEVEL, levelOf, buildReconciliation, buildCompare, buildCombat, buildPool, targetEta, DETAIL_RANGES } from '../site/js/aggregate/details.js';
-import { rangeFromArg, offerLabel, windows, rangeLabels, rangeRules } from '../site/js/aggregate/report.js';
+import { rangeFromArg, offerLabel, bountyTarget, townName, windows, rangeLabels, rangeRules } from '../site/js/aggregate/report.js';
 import { windowDay, clockSeconds, dayOf, addDays, dayStr, midnight, dateOf, hourOf } from '../site/js/aggregate/time.js';
 
 const SQL = await initSqlJs();
@@ -493,9 +493,16 @@ test('alerts: without settings the Ruby shape; with them each has a kind, can be
   assert.deepEqual(alertSettings({ idle_minutes: 0, no_kill_minutes: 2.5, mind_pct: 1 }), { ...ALERT_DEFAULTS, mind_pct: 1 }, 'whole numbers from 1, as Settings takes them');
 });
 
+test('Vornavis is Solhaven: one town, whichever name the game used', () => {
+  assert.deepEqual(['Vornavis', 'vornavis ', 'Solhaven', "Kraken's Fall", null, undefined].map(townName),
+    ['Solhaven', 'Solhaven', 'Solhaven', "Kraken's Fall", null, undefined]);
+  assert.equal(bountyTarget('herb', 'blue moss', 'Vornavis'), 'blue moss (Solhaven)');
+  assert.equal(bountyTarget('bandit', '', 'Vornavis'), 'Solhaven');
+});
+
 test('offer labels: the taskmaster\'s words until the guard names the target, and an escort always by its destination', () => {
   const label = (row) => offerLabel({ assignment: null, bounty_type: null, creature: null, area: null, town: null, description: null, ...row });
-  assert.equal(label({ assignment: 'bandit_assignment', bounty_type: 'bandit', town: 'Vornavis' }), 'bandit task from Vornavis');
+  assert.equal(label({ assignment: 'bandit_assignment', bounty_type: 'bandit', town: 'Vornavis' }), 'bandit task from Solhaven');
   assert.equal(label({ assignment: 'bandit_assignment', bounty_type: 'bandit', area: 'Darkstone' }), 'bandit: Darkstone');
   assert.equal(label({ assignment: 'creature_assignment', bounty_type: 'cull', creature: 'kobold', area: 'Icemule' }), 'cull: kobold');
   assert.equal(label({ assignment: 'escort', bounty_type: 'escort', area: 'Zul Logoth' }), 'escort to Zul Logoth');
