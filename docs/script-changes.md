@@ -543,3 +543,8 @@ elanthia-online/scripts@5d055b5e to @03dc78eb), with no schema change:
 - The locksmith pool's list read a box ready to return ("97.  A copper-edged thanot box.", listed
   without its tip) as the end of the list, losing it and any box after it, in `pool_depth.boxes`
   (elanthia-online/scripts@03dc78eb).
+- Vornavis and Solhaven are one town: the taskmaster says "town of Vornavis" for Solhaven's
+  creature, bandit and heirloom tasks and "Solhaven" for its gem tasks, so one town's offers were
+  split in two. `Util.town` stores Solhaven (offers' `town`, a task's `area`, a shop's town) and
+  reads an older row's Vornavis as Solhaven in the bounty and offer labels; the site's `townName`
+  does the same (elanthia-online/scripts@7ca35577).
