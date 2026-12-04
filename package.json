@@ -20,6 +20,6 @@
   "devDependencies": {
     "axe-core": "4.14.1",
     "playwright": "1.65.2",
-    "sql.js": "1.16.0"
+    "sql.js": "1.17.0"
   }
 }
