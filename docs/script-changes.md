@@ -510,3 +510,36 @@ schema change:
   teller's next line does the same, or the next listing sets the total.
 - `SILVER DROP` compares silver found per hunt hour (kills, floor, box, sale, bounty), not the bank
   total's change, and the day it alerted is kept in `metadata` (`silver_alert_<game>:<name>`).
+
+Fixed since, from the analytics13 audit (three days of two characters' logs against their database;
+elanthia-online/scripts@5d055b5e to @03dc78eb), with no schema change:
+- A corpse whose decay the script didn't name ("A disfigured hive thrall sags inward ... until only a
+  grisly smudge remains", "Rot consumes ...", "... turns to greyish-green dust") dropped its coins
+  unremembered, so a fossil charm or GET COINS after the prompt booked them again as `floor` silver,
+  on top of the kill's `kill_stats.total_silver`. One character's three days had 2,758 of 2,770
+  floor piles (925k silver) counted twice, and Income adds the two. The decay words are wider, and
+  any searched corpse's silver is now remembered for 60 seconds: a pile its size picked up that
+  soon is the corpse's. So `floor` is coins that were never a corpse's (elanthia-online/scripts@6bf9d3af).
+  A database from before keeps its duplicates; they can only be found against the game logs.
+- "You deposit your chit worth N" (a mining or kraken chit) moves the bank total, as a note does.
+- A cycle under 10 seconds is dropped and the next takes its time; a bounty, offer, silver event or
+  shop stop written in those seconds kept the dropped `cycle_id` (2 bounties and 2 offers on the
+  audited database pointed at no cycle). They move to the cycle that took its time. A task finished
+  in town (herb, gem, heirloom), whose row is written at the reward, is filed under the cycle it was
+  first seen in, like a hunted one; its silver stays with the turn-in (elanthia-online/scripts@38bcab35).
+- Bigshot says `:resting` as soon as a rest check passes and can fight on (a group member stunned)
+  until its rest starts: 140 rests began early, 2,500 seconds of fighting counted as rest. A
+  resting status counts as the hunt while bigshot's hunt monitor hook is up.
+- `rest_steps`: time goes to the listed script started last of those running, not the first listed.
+  ebounty runs the whole rest, so it took nearly all of it (healing and spells near zero); the
+  eherbs, ewaggle or go2 it starts now take theirs. Rest breakdowns before and after aren't
+  comparable.
+- `cycles.fame_end`: tablego types EXPERIENCE in the rest after a hunt, so 2 of 1,122 hunts had one.
+  The first reading within 2 minutes of a cycle ending without one, before the next hunt, is now its
+  end.
+- A cycle that ends in a death is kept however short, so the dead cycle starts at the death (a
+  dropped wounded rest moved it up to 9 seconds early) and a hunt that died in its first seconds
+  still says `died`. The next cycle starts at the second the last ended (one gap of a second).
+- The locksmith pool's list read a box ready to return ("97.  A copper-edged thanot box.", listed
+  without its tip) as the end of the list, losing it and any box after it, in `pool_depth.boxes`
+  (elanthia-online/scripts@03dc78eb).
