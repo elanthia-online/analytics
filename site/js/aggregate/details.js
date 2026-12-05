@@ -7,7 +7,7 @@
 // gives an empty section, never an error.
 import { toI } from './ruby.js';
 import { dayOf, addDays, midnight, dayStr, dateOf, windowDay } from './time.js';
-import { rangeFromArg, parseWho, shortProfile } from './report.js';
+import { rangeFromArg, parseWho, shortProfile, townName } from './report.js';
 import { STALE_OPEN } from './overview.js';
 
 export const SECTIONS = ['summary', 'income', 'hunting', 'bounties', 'progress', 'history'];
@@ -113,10 +113,11 @@ export function buildIncome(conn, id, range, { now, ranges }) {
       const s = byShop.get(r.vendor) || { vendor: r.vendor, visits: 0, seconds: 0, silver: 0, spent: 0 };
       s.visits += toI(r.n); s.seconds += toI(r.secs); s.silver += toI(r.silver); s.spent += toI(r.spent);
       byShop.set(r.vendor, s);
-      if (r.town) {
-        const t = byTown.get(r.town) || { town: r.town, visits: 0, seconds: 0, silver: 0 };
+      const townOf = townName(r.town);
+      if (townOf) {
+        const t = byTown.get(townOf) || { town: townOf, visits: 0, seconds: 0, silver: 0 };
         t.visits += toI(r.n); t.seconds += toI(r.secs); t.silver += toI(r.silver);
-        byTown.set(r.town, t);
+        byTown.set(townOf, t);
       }
     }
     const per = (s) => ({ ...s, avg_seconds: Math.round(s.seconds / Math.max(1, s.visits)),
@@ -215,12 +216,12 @@ export function buildPool(conn, id, range, { now, ranges }) {
   out.recorded = true;
   const latest = conn.one('SELECT boxes, waiting, town, timestamp FROM pool_depth WHERE game = ? AND character = ? AND full = 0 AND boxes IS NOT NULL ' +
     'AND timestamp <= ? ORDER BY timestamp DESC LIMIT 1', ...who, now);
-  if (latest) out.now = { boxes: toI(latest.boxes), waiting: toI(latest.waiting), town: latest.town ?? null, at: toI(latest.timestamp) };
+  if (latest) out.now = { boxes: toI(latest.boxes), waiting: toI(latest.waiting), town: townName(latest.town) ?? null, at: toI(latest.timestamp) };
   const rows = conn.all('SELECT timestamp, full, town, boxes FROM pool_depth WHERE game = ? AND character = ? AND timestamp >= ? AND timestamp <= ? ' +
     'ORDER BY timestamp, full', ...who, from, now);
   const towns = new Map();
   for (const r of rows) {
-    const town = r.town ?? 'unknown';
+    const town = townName(r.town) ?? 'unknown';
     if (!towns.has(town)) towns.set(town, { town, lists: 0, turned_away: 0, first: null, last: null, peak: null, last_at: null });
     const t = towns.get(town);
     if (toI(r.full) === 1) { t.turned_away += 1; out.turned_away += 1; continue; }
